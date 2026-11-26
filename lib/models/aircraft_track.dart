@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'radar_power_sample.dart';
 
+/// Estado visual e dados de uma pista CAT048 associada a um sensor.
 class AircraftTrack {
   final String id;
   final String label;

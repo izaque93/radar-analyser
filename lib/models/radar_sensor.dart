@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../utils/geo_converter.dart';
 import 'cat34_north_snapshot.dart';
 
+/// Estado de um sensor identificado pelo par SAC/SIC.
 class RadarSensor {
   final String key;
   final int sac;
@@ -41,6 +42,10 @@ class RadarSensor {
     this.lastNorthMessage,
   }) : converter = RadarGeoConverter(position);
 
+  /// Constrói um horário relativo a partir do Time of Day da mensagem.
+  ///
+  /// A virada de meia-noite é tratada por sensor; horários atrasados não
+  /// retrocedem o instante mais recente conhecido.
   DateTime? timeForRecord(double? todSeconds) {
     if (todSeconds == null ||
         !todSeconds.isFinite ||

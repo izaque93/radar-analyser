@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:latlong2/latlong.dart';
 
+/// Preferências locais de posição dos sensores e do mapa offline.
 class RadarPreferences {
   // Mapa indexado pela chave "SAC/SIC" (ex: "10/1") -> Coordenada LatLng
   final Map<String, LatLng> radarPositions;
@@ -50,6 +51,7 @@ class RadarPreferences {
   }
 }
 
+/// Carrega e salva preferências no arquivo local `radar_preferences.json`.
 class PreferencesService {
   static const String _fileName = 'radar_preferences.json';
 

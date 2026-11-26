@@ -1,5 +1,7 @@
 import 'aircraft_track.dart';
 
+/// Critérios opcionais de exibição de pistas; os critérios ativos são aplicados
+/// em conjunto (AND).
 class AircraftTrackFilters {
   final bool codeAEnabled;
   final String codeA;
@@ -21,6 +23,7 @@ class AircraftTrackFilters {
     this.combinedEnabled = false,
   });
 
+  /// Informa se [track] atende a todos os critérios ativados.
   bool matches(AircraftTrack track) {
     if (codeAEnabled && track.squawk != codeA) return false;
     if (altitudeEnabled) {

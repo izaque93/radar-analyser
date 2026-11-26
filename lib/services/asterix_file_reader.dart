@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'asterix_decoder.dart';
 
+/// Reproduz arquivos de blocos ASTERIX ou capturas PCAP com payload UDP.
 class AsterixFilePlayer {
   bool _isPlaying = false;
   bool _isPaused = false;
@@ -49,7 +50,11 @@ class AsterixFilePlayer {
     _currentIndex = target;
   }
 
-  /// Carrega o arquivo, indexa todos os pacotes e inicia a reprodução
+  /// Carrega o arquivo, indexa os pacotes e emite os registros em sequência,
+  /// atualizando o progresso.
+  ///
+  /// A reprodução pode ser pausada, retomada, interrompida ou reposicionada
+  /// enquanto o stream está ativo.
   Stream<Map<String, dynamic>> playFile(String filePath) async* {
     final file = File(filePath);
     if (!await file.exists()) return;

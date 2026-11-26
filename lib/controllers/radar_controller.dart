@@ -11,6 +11,10 @@ import '../models/radar_power_sample.dart';
 import '../models/radar_sensor.dart';
 import '../models/weather_vector.dart';
 
+/// Mantém o estado do radar e converte registros ASTERIX em dados visuais.
+///
+/// A tela observa as alterações por meio de [ChangeNotifier]. Os horários das
+/// pistas e plots são derivados do Time of Day recebido, não do relógio local.
 class RadarController extends ChangeNotifier {
   static const _maxPowerHistorySamples = 60;
 
@@ -115,6 +119,10 @@ class RadarController extends ChangeNotifier {
     }
   }
 
+  /// Processa um registro decodificado e atualiza o sensor e as pistas.
+  ///
+  /// Retorna `false` quando a categoria não é exibida ou quando faltam dados
+  /// necessários para posicionar o registro.
   bool processRecord(Map<String, dynamic> record) {
     final category = record['category'] as int;
     if (category == -1) return false;

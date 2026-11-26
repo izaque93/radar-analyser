@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+/// Grava datagramas UDP IPv4 recebidos em um arquivo PCAP clássico.
 class PcapRecorder {
   IOSink? _sink;
   void Function(Object error, StackTrace stackTrace)? _onError;
@@ -11,6 +12,7 @@ class PcapRecorder {
   bool get isRecording => _sink != null;
   int get packetCount => _packetCount;
 
+  /// Cria o arquivo e escreve o cabeçalho global PCAP.
   Future<void> start({
     required String filePath,
     required void Function(Object error, StackTrace stackTrace) onError,
@@ -45,6 +47,7 @@ class PcapRecorder {
     );
   }
 
+  /// Acrescenta ao arquivo o datagrama e os endereços/portas capturados.
   void recordDatagram({
     required Datagram datagram,
     required InternetAddress localAddress,
@@ -76,6 +79,7 @@ class PcapRecorder {
     _packetCount++;
   }
 
+  /// Fecha o arquivo e finaliza a gravação ativa.
   Future<void> stop() async {
     final sink = _sink;
     _sink = null;

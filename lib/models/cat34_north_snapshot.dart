@@ -1,3 +1,4 @@
+/// Contagem de mensagens reportada pelo item CAT034/070.
 class Cat34MessageCount {
   final String type;
   final int count;
@@ -5,6 +6,7 @@ class Cat34MessageCount {
   const Cat34MessageCount({required this.type, required this.count});
 }
 
+/// Cópia dos dados de serviço do sensor obtidos de uma mensagem CAT034 norte.
 class Cat34NorthSnapshot {
   final double? timeOfDaySeconds;
   final double? antennaRotationPeriodSeconds;

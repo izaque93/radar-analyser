@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:asterix/asterix.dart' as ast;
 
+/// Converte blocos ASTERIX ou datagramas contendo blocos concatenados em
+/// registros normalizados consumidos pelo controlador do radar.
 class AsterixDecoder {
   static final ast.AsterixDecoder _libDecoder = ast.AsterixDecoder();
   // CAT008 scaling factor f (I008/100, bits-24/20), per source SAC/SIC. Spec: f is parameter of SOP message.
@@ -315,7 +317,10 @@ class AsterixDecoder {
     return offset + 1;
   }
 
-  /// Decodifica um bloco ASTERIX inteiro (pode conter 1 ou N registros da mesma categoria)
+  /// Decodifica um bloco ASTERIX inteiro, que pode conter um ou mais registros
+  /// da mesma categoria.
+  ///
+  /// As categorias suportadas pelo aplicativo são CAT034, CAT048 e CAT008.
   static List<Map<String, dynamic>> decodeDataBlock(Uint8List block) {
     List<Map<String, dynamic>> records = [];
     if (block.length < 3) return records;
@@ -374,6 +379,7 @@ class AsterixDecoder {
     return records;
   }
 
+  /// Decodifica todos os blocos ASTERIX concatenados em um datagrama.
   static List<Map<String, dynamic>> decodeDatagram(Uint8List datagram) {
     final records = <Map<String, dynamic>>[];
     var offset = 0;

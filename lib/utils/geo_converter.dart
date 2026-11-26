@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart';
 
+/// Converte coordenadas polares/cartesianas do radar em coordenadas geográficas.
 class RadarGeoConverter {
   final LatLng radarPosition;
   final Distance _distance = const Distance();

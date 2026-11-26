@@ -3,12 +3,17 @@ import 'dart:io';
 
 import 'asterix_decoder.dart';
 
+/// Recebe datagramas UDP e encaminha seus registros ASTERIX decodificados.
 class AsterixUdpReceiver {
   RawDatagramSocket? _socket;
   StreamSubscription<RawSocketEvent>? _subscription;
 
   int? get localPort => _socket?.port;
 
+  /// Abre o socket e começa a encaminhar datagramas e registros recebidos.
+  ///
+  /// Quando [networkInterface] é nula, o socket escuta em todas as interfaces
+  /// IPv4. [multicastAddress] opcionalmente associa o socket a um grupo.
   Future<void> start({
     required int port,
     required void Function(List<Map<String, dynamic>> records) onRecords,
@@ -69,6 +74,7 @@ class AsterixUdpReceiver {
     );
   }
 
+  /// Cancela a leitura e fecha o socket UDP, se estiver ativo.
   Future<void> stop() async {
     final subscription = _subscription;
     final socket = _socket;
