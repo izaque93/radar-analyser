@@ -451,14 +451,21 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   Future<void> _pickAndPlayFile() async {
     if (_isListeningNetwork) await _toggleNetworkSocket();
 
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      dialogTitle: 'Selecione o arquivo de gravação ASTERIX',
-      withData: kIsWeb,
-    );
+    FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Selecione o arquivo de gravação ASTERIX',
+        withData: kIsWeb,
+      );
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setState(() => _statusMessage = 'Erro ao abrir arquivo: $error');
+      return;
+    }
 
     if (result == null) return;
     final file = result.files.single;
-    _loadedFilePath = file.path;
+    _loadedFilePath = kIsWeb ? null : file.path;
     _loadedFileBytes = file.bytes;
     _loadedFileName = file.name;
     if (_loadedFileBytes == null && _loadedFilePath == null) {
@@ -500,6 +507,10 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
           _statusMessage = 'Fim da leitura do arquivo.';
           _playbackProgress = 1.0;
         });
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!mounted) return;
+        setState(() => _statusMessage = 'Erro ao reproduzir arquivo: $error');
       },
     );
   }
@@ -555,7 +566,7 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
                   children: [
                     // Cabeçalho fixo no topo
                     const Text(
-                      'RADAR ASTERIX (008/034/048)',
+                      'RADAR ANALYSER (008/034/048)',
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,

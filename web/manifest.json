@@ -1,6 +1,6 @@
 {
-    "name": "Radar VIG",
-    "short_name": "Radar VIG",
+    "name": "Radar Analyser",
+    "short_name": "Radar Analyser",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#1E2229",

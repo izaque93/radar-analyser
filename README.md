@@ -1,4 +1,4 @@
-# Radar VIG
+# Radar Analyser
 
 Aplicativo Flutter para receber, decodificar e visualizar dados ASTERIX de radar
 em um mapa, com suporte a fluxo UDP, reprodução de arquivos e gravação PCAP.

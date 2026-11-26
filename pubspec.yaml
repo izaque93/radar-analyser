@@ -1,5 +1,5 @@
 name: radar_vig
-description: "A new Flutter project."
+description: "Visualizador de dados ASTERIX de radar para desktop e web."
 publish_to: 'none'
 version: 0.1.0+1
 
