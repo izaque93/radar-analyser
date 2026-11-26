@@ -1,0 +1,18 @@
+Implementar
+Gravação de dados recebidos
+Agora implemente  uma Janela com dados da gravação em modo texto, estilo wireshark, para analise dos pacotes que chegam.  Essa janela deve ser visualizada através de uma opção  na parte de fluxo de rede.
+Potência da resposta PSR e SSR na janela de dados da aeronave e na etiqueta  que aparece no hover
+QUantidade de respostas SSR  na janela de dados da aeronave
+Seguir a aeronave
+Centralização pela aeronave
+Filtros de Código A, Altitude, distância.
+mapas offline
+
+desenhar uma área entre azimutes e distâncias para medir potência máxima e mínima de todas as aeronaves que passaram nessa área
+histórico de plots e pistas
+Medição de Altitude e coordenadas na janela
+Marcador de distância
+
+Janela de analise de dados do radar com Ecos falsos, garbling
+
+Modo sintense, amostrando somente a última informação por aeronave, onde deve aparecer na janela de dados da aeronave, quais radares detectaram, quantas detecções foram feitas por cada um e qual a potência por cada um.
