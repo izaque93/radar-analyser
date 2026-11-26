@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
@@ -89,6 +90,7 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   String _statusMessage = 'Aguardando início (Rede Multicast ou Arquivo)';
   String? _loadedFileName;
   String? _loadedFilePath;
+  Uint8List? _loadedFileBytes;
   @override
   void initState() {
     super.initState();
@@ -103,6 +105,7 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   }
 
   Future<void> _loadNetworkInterfaces() async {
+    if (kIsWeb) return;
     final interfaces = await NetworkInterface.list(
       type: InternetAddressType.IPv4,
       includeLoopback: false,
@@ -176,8 +179,9 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   Future<void> _loadSavedPreferences() async {
     final loaded = await PreferencesService.load();
     _controller.loadPreferences(loaded);
-    final offlineTilesDirectory = loaded.offlineTilesDirectory;
+    final offlineTilesDirectory = kIsWeb ? null : loaded.offlineTilesDirectory;
     final offlineDirectoryExists =
+        !kIsWeb &&
         offlineTilesDirectory != null &&
         await Directory(offlineTilesDirectory).exists();
     if (!mounted) return;
@@ -259,7 +263,9 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
 
     _controller.setRadarPosition(newPos);
     setState(() {
-      _statusMessage = 'Coordenada salva em radar_preferences.json';
+      _statusMessage = kIsWeb
+          ? 'Coordenada salva nas preferências do navegador.'
+          : 'Coordenada salva em radar_preferences.json';
     });
 
     await _controller.savePreferences();
@@ -445,19 +451,29 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
 
     FilePickerResult? result = await FilePicker.platform.pickFiles(
       dialogTitle: 'Selecione o arquivo de gravação ASTERIX',
+      withData: kIsWeb,
     );
 
-    if (result != null && result.files.single.path != null) {
-      _loadedFilePath = result.files.single.path!;
-      _loadedFileName = result.files.single.name;
-      _startFileFromPath();
+    if (result == null) return;
+    final file = result.files.single;
+    _loadedFilePath = file.path;
+    _loadedFileBytes = file.bytes;
+    _loadedFileName = file.name;
+    if (_loadedFileBytes == null && _loadedFilePath == null) {
+      if (mounted) {
+        setState(
+          () => _statusMessage = 'Não foi possível ler o arquivo selecionado.',
+        );
+      }
+      return;
     }
+    _startFileFromPath();
   }
 
   void _startFileFromPath() {
     _controller.resetDataTimes();
 
-    if (_loadedFilePath == null) return;
+    if (_loadedFileBytes == null && _loadedFilePath == null) return;
     _stopFilePlayback();
 
     setState(() {
@@ -471,15 +487,19 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
       _weatherVectors.clear();
     });
 
-    _fileSubscription = _filePlayer
-        .playFile(_loadedFilePath!)
-        .listen(
-          (rec) => _processDecodedRecord(rec),
-          onDone: () => setState(() {
-            _statusMessage = 'Fim da leitura do arquivo.';
-            _playbackProgress = 1.0;
-          }),
-        );
+    final playback = _loadedFileBytes == null
+        ? _filePlayer.playFile(_loadedFilePath!)
+        : _filePlayer.playBytes(_loadedFileBytes!);
+    _fileSubscription = playback.listen(
+      (rec) => _processDecodedRecord(rec),
+      onDone: () {
+        if (!mounted) return;
+        setState(() {
+          _statusMessage = 'Fim da leitura do arquivo.';
+          _playbackProgress = 1.0;
+        });
+      },
+    );
   }
 
   void _stopFilePlayback() {
@@ -519,13 +539,13 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Row(
-        children: [
-          // PAINEL LATERAL DE CONTROLE (WINDOWS DESKTOP)
-          Material(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 760;
+          final controlPanel = Material(
             color: const Color(0xFF1E2229),
             child: SizedBox(
-              width: 310,
+              width: isCompact ? constraints.maxWidth : 310,
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
@@ -665,204 +685,224 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
                               ),
                             ],
 
-                            const Divider(color: Colors.white24, height: 22),
+                            if (kIsWeb) ...[
+                              const Card(
+                                color: Color(0xFF2C313A),
+                                child: Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Text(
+                                    'Na versão web, abra um arquivo ASTERIX ou '
+                                    'PCAP para reproduzir os dados. Navegadores '
+                                    'não permitem escuta UDP direta; use a '
+                                    'versão desktop para fluxo ao vivo.',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const Divider(color: Colors.white24, height: 22),
+                            ],
+                            if (!kIsWeb) ...[
+                              const Divider(color: Colors.white24, height: 22),
 
-                            // 2. Conexão de Rede UDP (Local ou Multicast)
-                            const Text(
-                              '2. Fluxo de Rede (UDP)',
-                              style: TextStyle(
-                                color: Colors.cyanAccent,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: ChoiceChip(
-                                    label: const Center(
-                                      child: Text(
-                                        'UDP Local',
-                                        style: TextStyle(fontSize: 11),
-                                      ),
-                                    ),
-                                    selected: !_isMulticastMode,
-                                    selectedColor: Colors.cyanAccent.withValues(
-                                      alpha: 0.3,
-                                    ),
-                                    backgroundColor: Colors.black26,
-                                    labelStyle: TextStyle(
-                                      color: !_isMulticastMode
-                                          ? Colors.cyanAccent
-                                          : Colors.white70,
-                                    ),
-                                    onSelected: _isListeningNetwork
-                                        ? null
-                                        : (selected) {
-                                            if (selected) {
-                                              setState(
-                                                () => _isMulticastMode = false,
-                                              );
-                                            }
-                                          },
-                                  ),
+                              // 2. Conexão de Rede UDP (Local ou Multicast)
+                              const Text(
+                                '2. Fluxo de Rede (UDP)',
+                                style: TextStyle(
+                                  color: Colors.cyanAccent,
+                                  fontSize: 12,
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: ChoiceChip(
-                                    label: const Center(
-                                      child: Text(
-                                        'Multicast',
-                                        style: TextStyle(fontSize: 11),
-                                      ),
-                                    ),
-                                    selected: _isMulticastMode,
-                                    selectedColor: Colors.cyanAccent.withValues(
-                                      alpha: 0.3,
-                                    ),
-                                    backgroundColor: Colors.black26,
-                                    labelStyle: TextStyle(
-                                      color: _isMulticastMode
-                                          ? Colors.cyanAccent
-                                          : Colors.white70,
-                                    ),
-                                    onSelected: _isListeningNetwork
-                                        ? null
-                                        : (selected) {
-                                            if (selected) {
-                                              setState(
-                                                () => _isMulticastMode = true,
-                                              );
-                                            }
-                                          },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            InputDecorator(
-                              decoration: const InputDecoration(
-                                labelText: 'Interface de rede',
-                                isDense: true,
                               ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<NetworkInterface?>(
-                                  value: _selectedNetworkInterface,
-                                  isExpanded: true,
-                                  dropdownColor: const Color(0xFF2C313A),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem<NetworkInterface?>(
-                                      value: null,
-                                      child: Text('Todas as interfaces'),
-                                    ),
-                                    ..._networkInterfaces.map(
-                                      (networkInterface) => DropdownMenuItem(
-                                        value: networkInterface,
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ChoiceChip(
+                                      label: const Center(
                                         child: Text(
-                                          '${networkInterface.name} '
-                                          '(índice ${networkInterface.index}) - '
-                                          '${networkInterface.addresses.first.address}',
-                                          overflow: TextOverflow.ellipsis,
+                                          'UDP Local',
+                                          style: TextStyle(fontSize: 11),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                  onChanged: _isListeningNetwork
-                                      ? null
-                                      : (networkInterface) => setState(() {
-                                          _hasChosenNetworkInterface = true;
-                                          _selectedNetworkInterface =
-                                              networkInterface;
-                                          _useAllNetworkInterfaces =
-                                              networkInterface == null;
-                                        }),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                if (_isMulticastMode) ...[
-                                  Expanded(
-                                    flex: 2,
-                                    child: _buildTextField(
-                                      _mcastIpCtrl,
-                                      'IP Multicast',
+                                      selected: !_isMulticastMode,
+                                      selectedColor: Colors.cyanAccent
+                                          .withValues(alpha: 0.3),
+                                      backgroundColor: Colors.black26,
+                                      labelStyle: TextStyle(
+                                        color: !_isMulticastMode
+                                            ? Colors.cyanAccent
+                                            : Colors.white70,
+                                      ),
+                                      onSelected: _isListeningNetwork
+                                          ? null
+                                          : (selected) {
+                                              if (selected) {
+                                                setState(
+                                                  () =>
+                                                      _isMulticastMode = false,
+                                                );
+                                              }
+                                            },
                                     ),
                                   ),
                                   const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ChoiceChip(
+                                      label: const Center(
+                                        child: Text(
+                                          'Multicast',
+                                          style: TextStyle(fontSize: 11),
+                                        ),
+                                      ),
+                                      selected: _isMulticastMode,
+                                      selectedColor: Colors.cyanAccent
+                                          .withValues(alpha: 0.3),
+                                      backgroundColor: Colors.black26,
+                                      labelStyle: TextStyle(
+                                        color: _isMulticastMode
+                                            ? Colors.cyanAccent
+                                            : Colors.white70,
+                                      ),
+                                      onSelected: _isListeningNetwork
+                                          ? null
+                                          : (selected) {
+                                              if (selected) {
+                                                setState(
+                                                  () => _isMulticastMode = true,
+                                                );
+                                              }
+                                            },
+                                    ),
+                                  ),
                                 ],
-                                Expanded(
-                                  child: _buildTextField(
-                                    _portCtrl,
-                                    'Porta Local',
-                                  ),
+                              ),
+                              const SizedBox(height: 8),
+                              InputDecorator(
+                                decoration: const InputDecoration(
+                                  labelText: 'Interface de rede',
+                                  isDense: true,
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _isListeningNetwork
-                                    ? Colors.redAccent
-                                    : Colors.green,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: _toggleNetworkSocket,
-                              icon: Icon(
-                                _isListeningNetwork
-                                    ? Icons.stop
-                                    : Icons.wifi_tethering,
-                                size: 18,
-                              ),
-                              label: Text(
-                                _isListeningNetwork
-                                    ? 'Parar Escuta UDP'
-                                    : (_isMulticastMode
-                                          ? 'Conectar Multicast'
-                                          : 'Escutar Porta Local'),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            ElevatedButton.icon(
-                              onPressed: _isListeningNetwork
-                                  ? _togglePcapRecording
-                                  : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _isRecordingPcap
-                                    ? Colors.redAccent
-                                    : Colors.blueAccent,
-                                foregroundColor: Colors.white,
-                              ),
-                              icon: Icon(
-                                _isRecordingPcap
-                                    ? Icons.stop
-                                    : Icons.fiber_manual_record,
-                                size: 16,
-                              ),
-                              label: Text(
-                                _isRecordingPcap
-                                    ? 'Parar gravação PCAP'
-                                    : 'Gravar dados recebidos',
-                              ),
-                            ),
-                            if (_isRecordingPcap)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  'PCAP: ${_pcapRecorder.packetCount} datagramas',
-                                  style: const TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 10,
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<NetworkInterface?>(
+                                    value: _selectedNetworkInterface,
+                                    isExpanded: true,
+                                    dropdownColor: const Color(0xFF2C313A),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                    ),
+                                    items: [
+                                      const DropdownMenuItem<NetworkInterface?>(
+                                        value: null,
+                                        child: Text('Todas as interfaces'),
+                                      ),
+                                      ..._networkInterfaces.map(
+                                        (networkInterface) => DropdownMenuItem(
+                                          value: networkInterface,
+                                          child: Text(
+                                            '${networkInterface.name} '
+                                            '(índice ${networkInterface.index}) - '
+                                            '${networkInterface.addresses.first.address}',
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    onChanged: _isListeningNetwork
+                                        ? null
+                                        : (networkInterface) => setState(() {
+                                            _hasChosenNetworkInterface = true;
+                                            _selectedNetworkInterface =
+                                                networkInterface;
+                                            _useAllNetworkInterfaces =
+                                                networkInterface == null;
+                                          }),
                                   ),
                                 ),
                               ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  if (_isMulticastMode) ...[
+                                    Expanded(
+                                      flex: 2,
+                                      child: _buildTextField(
+                                        _mcastIpCtrl,
+                                        'IP Multicast',
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Expanded(
+                                    child: _buildTextField(
+                                      _portCtrl,
+                                      'Porta Local',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _isListeningNetwork
+                                      ? Colors.redAccent
+                                      : Colors.green,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: _toggleNetworkSocket,
+                                icon: Icon(
+                                  _isListeningNetwork
+                                      ? Icons.stop
+                                      : Icons.wifi_tethering,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _isListeningNetwork
+                                      ? 'Parar Escuta UDP'
+                                      : (_isMulticastMode
+                                            ? 'Conectar Multicast'
+                                            : 'Escutar Porta Local'),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              ElevatedButton.icon(
+                                onPressed: _isListeningNetwork
+                                    ? _togglePcapRecording
+                                    : null,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _isRecordingPcap
+                                      ? Colors.redAccent
+                                      : Colors.blueAccent,
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: Icon(
+                                  _isRecordingPcap
+                                      ? Icons.stop
+                                      : Icons.fiber_manual_record,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  _isRecordingPcap
+                                      ? 'Parar gravação PCAP'
+                                      : 'Gravar dados recebidos',
+                                ),
+                              ),
+                              if (_isRecordingPcap)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'PCAP: ${_pcapRecorder.packetCount} datagramas',
+                                    style: const TextStyle(
+                                      color: Colors.white60,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ),
 
-                            const Divider(color: Colors.white24, height: 22),
+                              const Divider(color: Colors.white24, height: 22),
+                            ],
 
                             // 3. Leitura de Arquivo Gravado
                             const Text(
@@ -1029,52 +1069,54 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              onPressed: _selectOfflineTilesDirectory,
-                              icon: const Icon(Icons.folder_open, size: 18),
-                              label: const Text('Selecionar tiles XYZ'),
-                            ),
-                            if (_offlineTilesDirectory != null)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 8,
-                                  right: 8,
-                                  bottom: 4,
+                            if (!kIsWeb) ...[
+                              OutlinedButton.icon(
+                                onPressed: _selectOfflineTilesDirectory,
+                                icon: const Icon(Icons.folder_open, size: 18),
+                                label: const Text('Selecionar tiles XYZ'),
+                              ),
+                              if (_offlineTilesDirectory != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 8,
+                                    right: 8,
+                                    bottom: 4,
+                                  ),
+                                  child: Text(
+                                    _offlineTilesDirectory!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 10,
+                                    ),
+                                  ),
                                 ),
-                                child: Text(
-                                  _offlineTilesDirectory!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                              SwitchListTile(
+                                dense: true,
+                                visualDensity: VisualDensity.compact,
+                                contentPadding: EdgeInsets.zero,
+                                activeThumbColor: Colors.cyanAccent,
+                                title: const Text(
+                                  'Usar mapa offline',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                subtitle: const Text(
+                                  'Pasta no formato zoom/x/y.png',
+                                  style: TextStyle(
                                     color: Colors.white54,
                                     fontSize: 10,
                                   ),
                                 ),
+                                value: _useOfflineMap,
+                                onChanged: _offlineTilesDirectory == null
+                                    ? null
+                                    : _setOfflineMapEnabled,
                               ),
-                            SwitchListTile(
-                              dense: true,
-                              visualDensity: VisualDensity.compact,
-                              contentPadding: EdgeInsets.zero,
-                              activeThumbColor: Colors.cyanAccent,
-                              title: const Text(
-                                'Usar mapa offline',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              subtitle: const Text(
-                                'Pasta no formato zoom/x/y.png',
-                                style: TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 10,
-                                ),
-                              ),
-                              value: _useOfflineMap,
-                              onChanged: _offlineTilesDirectory == null
-                                  ? null
-                                  : _setOfflineMapEnabled,
-                            ),
+                            ],
                             SwitchListTile(
                               dense: true,
                               visualDensity: VisualDensity.compact,
@@ -1179,34 +1221,46 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
                 ),
               ),
             ),
-          ),
+          );
 
-          Expanded(
-            child: RadarMapView(
-              controller: _controller,
-              mapController: _mapController,
-              showTracks: _showTracks,
-              showPlots: _showPlots,
-              showWeather: _showWeather,
-              offlineTilesDirectory: _useOfflineMap
-                  ? _offlineTilesDirectory
-                  : null,
-              aircraftTrackFilters: _aircraftTrackFilters,
-              selectedTrackId: _selectedTrackId,
-              hoveredTrackId: _hoveredTrackId,
-              onOpenAircraftFilters: _openAircraftFilters,
-              onBackgroundTap: () {
-                if (_selectedTrackId != null) {
-                  setState(() => _selectedTrackId = null);
-                }
-              },
-              onSelectedTrackChanged: _handleSelectedTrackChanged,
-              onHoveredTrackChanged: (trackId) {
-                setState(() => _hoveredTrackId = trackId);
-              },
-            ),
-          ),
-        ],
+          return Flex(
+            direction: isCompact ? Axis.vertical : Axis.horizontal,
+            children: [
+              if (isCompact)
+                SizedBox(
+                  height: constraints.maxHeight * 0.52,
+                  child: controlPanel,
+                )
+              else
+                controlPanel,
+              Expanded(
+                child: RadarMapView(
+                  controller: _controller,
+                  mapController: _mapController,
+                  showTracks: _showTracks,
+                  showPlots: _showPlots,
+                  showWeather: _showWeather,
+                  offlineTilesDirectory: _useOfflineMap
+                      ? _offlineTilesDirectory
+                      : null,
+                  aircraftTrackFilters: _aircraftTrackFilters,
+                  selectedTrackId: _selectedTrackId,
+                  hoveredTrackId: _hoveredTrackId,
+                  onOpenAircraftFilters: _openAircraftFilters,
+                  onBackgroundTap: () {
+                    if (_selectedTrackId != null) {
+                      setState(() => _selectedTrackId = null);
+                    }
+                  },
+                  onSelectedTrackChanged: _handleSelectedTrackChanged,
+                  onHoveredTrackChanged: (trackId) {
+                    setState(() => _hoveredTrackId = trackId);
+                  },
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

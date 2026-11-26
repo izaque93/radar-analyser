@@ -59,7 +59,12 @@ class AsterixFilePlayer {
     final file = File(filePath);
     if (!await file.exists()) return;
 
-    _fileBytes = await file.readAsBytes();
+    yield* playBytes(await file.readAsBytes());
+  }
+
+  /// Reproduz bytes já carregados, inclusive arquivos selecionados no browser.
+  Stream<Map<String, dynamic>> playBytes(Uint8List bytes) async* {
+    _fileBytes = bytes;
     if (_fileBytes!.length < 4) return;
 
     _indexPackets();

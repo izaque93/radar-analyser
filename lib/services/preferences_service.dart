@@ -1,7 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:latlong2/latlong.dart';
+
+import 'preferences_storage_stub.dart'
+    if (dart.library.io) 'preferences_storage_io.dart'
+    if (dart.library.js_interop) 'preferences_storage_web.dart'
+    as storage;
 
 /// Preferências locais de posição dos sensores e do mapa offline.
 class RadarPreferences {
@@ -51,18 +55,15 @@ class RadarPreferences {
   }
 }
 
-/// Carrega e salva preferências no arquivo local `radar_preferences.json`.
+/// Carrega e salva preferências no armazenamento disponível na plataforma.
 class PreferencesService {
   static const String _fileName = 'radar_preferences.json';
-
-  /// Retorna o arquivo na pasta atual de execução do Windows
-  static File get _prefsFile => File('${Directory.current.path}\\$_fileName');
 
   /// Carrega as preferências do disco; se não existir, cria um arquivo modelo
   static Future<RadarPreferences> load() async {
     try {
-      final file = _prefsFile;
-      if (!await file.exists()) {
+      final content = await storage.read(_fileName);
+      if (content == null) {
         final defaultPrefs = RadarPreferences(
           radarPositions: {
             '0/0': const LatLng(-23.4356, -46.4731), // Exemplo inicial
@@ -72,7 +73,6 @@ class PreferencesService {
         return defaultPrefs;
       }
 
-      final String content = await file.readAsString();
       final Map<String, dynamic> jsonMap = jsonDecode(content);
       return RadarPreferences.fromJson(jsonMap);
     } catch (_) {
@@ -85,7 +85,7 @@ class PreferencesService {
     try {
       const encoder = JsonEncoder.withIndent('  ');
       final String prettyJson = encoder.convert(prefs.toJson());
-      await _prefsFile.writeAsString(prettyJson);
+      await storage.write(_fileName, prettyJson);
     } catch (_) {
       // Falha silenciosa caso a pasta esteja sem permissão de escrita
     }

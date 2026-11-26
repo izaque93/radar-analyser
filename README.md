@@ -40,6 +40,27 @@ Para verificar dispositivos Flutter disponíveis:
 flutter devices
 ```
 
+## Versão web
+
+A versão web permite abrir arquivos locais ASTERIX ou PCAP e reproduzi-los no
+navegador. O arquivo é lido localmente e não é enviado a um servidor. Posições
+dos radares e preferências são armazenadas no navegador.
+
+Navegadores não permitem que esta aplicação escute datagramas UDP diretamente
+nem grave PCAP da rede; use a versão desktop para recepção UDP, multicast e
+gravação ao vivo. Tiles offline de pastas locais também não estão disponíveis
+na web.
+
+Para executar localmente:
+
+```powershell
+flutter run -d chrome
+```
+
+O deploy é feito pelo GitHub Actions em
+`https://izaque93.github.io/radar-analyser/`, após habilitar **Settings >
+Pages > Build and deployment > Source: GitHub Actions** no repositório.
+
 ## Testes e análise
 
 ```powershell

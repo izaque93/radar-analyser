@@ -84,6 +84,12 @@ void main() {
     expect(records.single['category'], 34);
     expect(records.single['sac'], 1);
     expect(records.single['sic'], 2);
+
+    final browserPlayback = AsterixFilePlayer()..speedMultiplier = 10;
+    final browserRecords = await browserPlayback.playBytes(bytes).toList();
+    expect(browserRecords.single['category'], 34);
+    expect(browserRecords.single['sac'], 1);
+    expect(browserRecords.single['sic'], 2);
     expect(errors, isEmpty);
   });
 }
