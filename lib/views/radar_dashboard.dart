@@ -87,7 +87,9 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   bool _isListeningNetwork = false;
   bool _isRecordingPcap = false;
   String? _pcapFilePath;
-  String _statusMessage = 'Aguardando início (Rede Multicast ou Arquivo)';
+  String _statusMessage = kIsWeb
+      ? 'Aguardando arquivo ASTERIX ou PCAP.'
+      : 'Aguardando início (Rede Multicast ou Arquivo)';
   String? _loadedFileName;
   String? _loadedFilePath;
   Uint8List? _loadedFileBytes;
