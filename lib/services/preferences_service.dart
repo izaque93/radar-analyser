@@ -11,14 +11,18 @@ import 'preferences_storage_stub.dart'
 class RadarPreferences {
   // Mapa indexado pela chave "SAC/SIC" (ex: "10/1") -> Coordenada LatLng
   final Map<String, LatLng> radarPositions;
+  final Map<String, double> radarAntennaHeightsAboveGroundMeters;
   String? offlineTilesDirectory;
   bool useOfflineMap;
 
   RadarPreferences({
     Map<String, LatLng>? radarPositions,
+    Map<String, double>? radarAntennaHeightsAboveGroundMeters,
     this.offlineTilesDirectory,
     this.useOfflineMap = false,
-  }) : radarPositions = radarPositions ?? {};
+  }) : radarPositions = radarPositions ?? {},
+       radarAntennaHeightsAboveGroundMeters =
+           radarAntennaHeightsAboveGroundMeters ?? {};
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> serializedRadars = {};
@@ -28,6 +32,8 @@ class RadarPreferences {
 
     return {
       'radars': serializedRadars,
+      'radarAntennaHeightsAboveGroundMeters':
+          radarAntennaHeightsAboveGroundMeters,
       'offlineTilesDirectory': offlineTilesDirectory,
       'useOfflineMap': useOfflineMap,
     };
@@ -35,6 +41,7 @@ class RadarPreferences {
 
   factory RadarPreferences.fromJson(Map<String, dynamic> json) {
     final Map<String, LatLng> loadedRadars = {};
+    final Map<String, double> antennaHeights = {};
     if (json['radars'] is Map) {
       (json['radars'] as Map).forEach((key, value) {
         if (value is Map && value['lat'] != null && value['lon'] != null) {
@@ -45,8 +52,19 @@ class RadarPreferences {
         }
       });
     }
+    if (json['radarAntennaHeightsAboveGroundMeters'] is Map) {
+      (json['radarAntennaHeightsAboveGroundMeters'] as Map).forEach((
+        key,
+        value,
+      ) {
+        if (value is num && value.isFinite && value >= 0) {
+          antennaHeights[key.toString()] = value.toDouble();
+        }
+      });
+    }
     return RadarPreferences(
       radarPositions: loadedRadars,
+      radarAntennaHeightsAboveGroundMeters: antennaHeights,
       offlineTilesDirectory: json['offlineTilesDirectory'] is String
           ? json['offlineTilesDirectory'] as String
           : null,

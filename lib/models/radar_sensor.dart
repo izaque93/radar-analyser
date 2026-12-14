@@ -14,6 +14,7 @@ class RadarSensor {
   double azimuthDeg;
   double angularVelocityDegPerSec;
   double collimationErrorDeg;
+  double antennaHeightAboveGroundMeters;
   DateTime? lastSectorTime;
   double? lastServiceTodSeconds;
   double? rotationPeriodSec;
@@ -33,6 +34,7 @@ class RadarSensor {
     this.azimuthDeg = 0.0,
     this.angularVelocityDegPerSec = 36.0,
     this.collimationErrorDeg = 0.0,
+    this.antennaHeightAboveGroundMeters = 0.0,
     this.lastSectorTime,
     this.lastServiceTodSeconds,
     this.rotationPeriodSec,

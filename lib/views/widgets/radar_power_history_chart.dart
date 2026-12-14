@@ -17,7 +17,7 @@ class RadarPowerHistoryChart extends StatelessWidget {
         child: Center(
           child: Text(
             'Aguardando amostras de potência',
-            style: TextStyle(color: Colors.white54, fontSize: 10),
+            style: TextStyle(color: Color(0xFFD0D7DE), fontSize: 12),
           ),
         ),
       );
@@ -46,7 +46,7 @@ class RadarPowerHistoryChart extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: Text(
             'Detecções: mais antiga → recente',
-            style: TextStyle(color: Colors.white54, fontSize: 9),
+            style: TextStyle(color: Color(0xFFD0D7DE), fontSize: 11),
           ),
         ),
       ],
@@ -69,7 +69,11 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(color: Colors.white70, fontSize: 10),
+          style: const TextStyle(
+            color: Color(0xFFF0F3F6),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );
@@ -118,7 +122,7 @@ class _RadarPowerHistoryPainter extends CustomPainter {
       final label = TextPainter(
         text: TextSpan(
           text: value.round().toString(),
-          style: const TextStyle(color: Colors.white54, fontSize: 9),
+          style: const TextStyle(color: Color(0xFFE0E6EB), fontSize: 10),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

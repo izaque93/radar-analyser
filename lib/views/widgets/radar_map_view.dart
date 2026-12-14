@@ -9,6 +9,7 @@ import '../../controllers/radar_controller.dart';
 import '../../models/aircraft_track.dart';
 import '../../models/aircraft_track_filters.dart';
 import '../../models/radar_sensor.dart';
+import '../../models/visibility_diagram.dart';
 import '../../models/weather_vector.dart';
 import '../../utils/helicopter_icon_orientation.dart';
 import 'aircraft_details_card.dart';
@@ -28,6 +29,11 @@ class RadarMapView extends StatelessWidget {
   final ValueChanged<String?> onSelectedTrackChanged;
   final ValueChanged<String?> onHoveredTrackChanged;
   final VoidCallback onOpenAircraftFilters;
+  final ValueChanged<RadarSensor> onOpenRadarVisibility;
+  final VoidCallback onOpenSingleVisibility;
+  final VoidCallback onOpenCombinedVisibility;
+  final VoidCallback onHideVisibility;
+  final VisibilityDiagram? visibilityDiagram;
 
   const RadarMapView({
     required this.controller,
@@ -43,6 +49,11 @@ class RadarMapView extends StatelessWidget {
     required this.onSelectedTrackChanged,
     required this.onHoveredTrackChanged,
     required this.onOpenAircraftFilters,
+    required this.onOpenRadarVisibility,
+    required this.onOpenSingleVisibility,
+    required this.onOpenCombinedVisibility,
+    required this.onHideVisibility,
+    required this.visibilityDiagram,
     super.key,
   });
 
@@ -140,6 +151,16 @@ class RadarMapView extends StatelessWidget {
                   )
                   .toList(),
             ),
+            if (visibilityDiagram != null)
+              OverlayImageLayer(
+                overlayImages: [
+                  OverlayImage(
+                    imageProvider: MemoryImage(visibilityDiagram!.pngBytes),
+                    bounds: visibilityDiagram!.bounds,
+                    opacity: 0.8,
+                  ),
+                ],
+              ),
             MarkerLayer(
               markers: [
                 ...radars.values
@@ -175,12 +196,83 @@ class RadarMapView extends StatelessWidget {
         Positioned(
           top: 16,
           left: 16,
-          child: FloatingActionButton.small(
-            tooltip: 'Filtros de aeronaves',
-            onPressed: onOpenAircraftFilters,
-            child: const Icon(Icons.filter_alt),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FloatingActionButton.small(
+                tooltip: 'Filtros de aeronaves',
+                onPressed: onOpenAircraftFilters,
+                child: const Icon(Icons.filter_alt),
+              ),
+              const SizedBox(width: 8),
+              PopupMenuButton<String>(
+                tooltip: 'Diagramas de visibilidade',
+                enabled: radars.isNotEmpty,
+                onSelected: (selection) {
+                  switch (selection) {
+                    case 'single':
+                      onOpenSingleVisibility();
+                      break;
+                    case 'combined':
+                      onOpenCombinedVisibility();
+                      break;
+                    case 'hide':
+                      onHideVisibility();
+                      break;
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'single',
+                    child: ListTile(
+                      leading: Icon(Icons.radar),
+                      title: Text('Analisar um radar'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'combined',
+                    child: ListTile(
+                      leading: Icon(Icons.hub),
+                      title: Text('Combinar radares'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                  if (visibilityDiagram != null)
+                    const PopupMenuItem(
+                      value: 'hide',
+                      child: ListTile(
+                        leading: Icon(Icons.visibility_off),
+                        title: Text('Ocultar diagrama'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                ],
+                child: IgnorePointer(
+                  child: Material(
+                    elevation: 6,
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    shape: const CircleBorder(),
+                    child: SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(
+                        Icons.visibility,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
+        if (visibilityDiagram != null)
+          Positioned(
+            top: 72,
+            left: 16,
+            child: _buildVisibilityLegend(visibilityDiagram!),
+          ),
         if (selectedTrackId != null && tracks.containsKey(selectedTrackId))
           Positioned(
             top: 16,
@@ -200,7 +292,11 @@ class RadarMapView extends StatelessWidget {
       width: 70,
       height: 42,
       child: GestureDetector(
-        onTap: () => showRadarDetailsDialog(context, radar),
+        onTap: () => showRadarDetailsDialog(
+          context,
+          radar,
+          onOpenVisibility: () => onOpenRadarVisibility(radar),
+        ),
         child: Column(
           children: [
             Icon(Icons.radar, color: radar.color, size: 22),
@@ -220,6 +316,62 @@ class RadarMapView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildVisibilityLegend(VisibilityDiagram diagram) {
+    final visibleColorCount = diagram.radarKeys.length.clamp(
+      1,
+      VisibilityDiagram.coverageColors.length - 1,
+    );
+    return Card(
+      color: const Color(0xE61E2229),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              diagram.description,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+            ),
+            Text(
+              'Radares ${diagram.radarKeys.join(', ')} · '
+              '${diagram.maximumRangeNm.toStringAsFixed(0)} NM',
+              style: const TextStyle(color: Color(0xFFD0D7DE), fontSize: 11),
+            ),
+            const SizedBox(height: 6),
+            for (var count = 1; count <= visibleColorCount; count++)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    color: _visibilityColor(count),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    count == 6 && diagram.radarKeys.length > 6
+                        ? '6+ radares'
+                        : '$count ${count == 1 ? 'radar' : 'radares'}',
+                    style: const TextStyle(color: Colors.white, fontSize: 10),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Color _visibilityColor(int count) {
+    final color = VisibilityDiagram.coverageColors[count];
+    return Color.fromARGB(color.$4, color.$1, color.$2, color.$3);
   }
 
   Marker _buildTrackMarker(AircraftTrack track) {

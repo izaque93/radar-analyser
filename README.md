@@ -15,6 +15,8 @@ em um mapa, com suporte a fluxo UDP, reprodução de arquivos e gravação PCAP.
 - Gravação de datagramas UDP IPv4 em arquivos PCAP e reprodução de PCAP ou de
   blocos ASTERIX.
 - Mapas online e tiles locais offline no esquema XYZ.
+- Diagramas de visibilidade por nível de voo ou ângulo de elevação, calculados
+  com tiles de relevo SRTM HGT e combináveis entre radares.
 - Persistência local de posições de sensores e configuração do mapa.
 
 ## Requisitos
@@ -96,6 +98,31 @@ de voo (FL); pistas sem altitude reportada não correspondem a um filtro de
 altitude ativo. Os horários exibidos são derivados do Time of Day fornecido nas
 mensagens, com tratamento da passagem pela meia-noite.
 
+## Diagrama de visibilidade
+
+Abra os detalhes de um radar e escolha **Diagrama de visibilidade**, ou use o
+botão de visibilidade ao lado dos filtros no mapa. A análise pode usar um radar
+ou combinar vários; cada pixel é colorido conforme a quantidade de radares que
+tem linha de visada até a área: azul-claro para um, azul-escuro para dois,
+amarelo para três e cores adicionais para mais radares.
+
+Importe tiles SRTM `.hgt` de 1° × 1° do produto
+[SRTMGL3 V003 no NASA Earthdata](https://search.earthdata.nasa.gov/search?q=SRTMGL3)
+e extraia-os dos arquivos compactados. Não use `SRTMGL3_NUMNC`: esse produto
+contém identificadores da origem dos pixels, não as elevações. O cálculo exige
+cobertura de relevo sobre os sensores e toda a área analisada; células sem
+elevação disponível não são marcadas como visíveis. Os arquivos HGT precisam
+ser selecionados novamente quando o aplicativo for reiniciado.
+
+O modo FL trata cada nível como 100 pés de altitude padrão referidos ao nível
+médio do mar. No modo ângulo, o valor representa a elevação da linha de visada
+em relação ao horizonte local. A altura da antena acima do terreno é ajustável
+por radar e começa em 0 m. O cálculo considera curvatura terrestre com raio
+efetivo de 4/3, amostragem de terreno de até 90 m, azimutes de 0,25° e resolução
+visual de até 2048 pixels no lado maior. Ao detectar obstrução na radial para o
+nível ou ângulo escolhido, toda a cobertura além dela permanece bloqueada. É uma
+estimativa geométrica e não substitui uma análise de engenharia de propagação.
+
 ## Mapas offline
 
 O aplicativo não baixa tiles. Para usar um mapa offline, selecione a pasta-raiz
@@ -131,6 +158,8 @@ test/           testes unitários e de widgets
   isolam a entrada, interpretação e gravação dos dados.
 - `AsterixRadarWindowsApp` coordena a interface e as ações do usuário; os
   widgets especializados apresentam o mapa, filtros e detalhes.
+- `VisibilityCalculator` calcula cobertura por radial, usa amostragem de relevo
+  em HGT e aplica sombria persistente a partir da primeira obstrução.
 
 ## Preferências locais
 
@@ -138,3 +167,7 @@ As posições dos sensores e a configuração do mapa são guardadas em
 `radar_preferences.json` no diretório de execução. Esse arquivo contém dados
 locais da máquina, é ignorado pelo Git e não deve ser compartilhado como parte
 do projeto.
+
+O site publicado no GitHub Pages contém apenas o aplicativo web compilado.
+Posições reais de sensores, preferências pessoais, arquivos PCAP, dados ASTERIX
+recebidos e tiles HGT não são publicados ou distribuídos pelo repositório.

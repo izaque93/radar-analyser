@@ -96,7 +96,11 @@ class _AircraftFiltersDialogState extends State<AircraftFiltersDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Filtros de aeronaves'),
+      backgroundColor: const Color(0xFF1E2229),
+      title: const Text(
+        'Filtros de aeronaves',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      ),
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(

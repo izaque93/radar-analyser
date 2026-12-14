@@ -2,7 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/radar_sensor.dart';
 
-void showRadarDetailsDialog(BuildContext context, RadarSensor sensor) {
+void showRadarDetailsDialog(
+  BuildContext context,
+  RadarSensor sensor, {
+  VoidCallback? onOpenVisibility,
+}) {
   final snapshot = sensor.lastNorthMessage;
   const statusLabels = <String, String>{
     'releasedForOperationalUse': 'Liberado para operação',
@@ -39,7 +43,15 @@ void showRadarDetailsDialog(BuildContext context, RadarSensor sensor) {
         children: [
           Icon(Icons.radar, color: sensor.color, size: 22),
           const SizedBox(width: 8),
-          Expanded(child: Text('Radar ${sensor.key}')),
+          Expanded(
+            child: Text(
+              'Radar ${sensor.key}',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
         ],
       ),
       content: SizedBox(
@@ -60,7 +72,7 @@ void showRadarDetailsDialog(BuildContext context, RadarSensor sensor) {
               if (snapshot == null)
                 const Text(
                   'Nenhuma mensagem de norte CAT 034 recebida.',
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: Color(0xFFD0D7DE), fontSize: 13),
                 )
               else ...[
                 if (snapshot.timeOfDaySeconds != null)
@@ -117,6 +129,17 @@ void showRadarDetailsDialog(BuildContext context, RadarSensor sensor) {
         ),
       ),
       actions: [
+        if (onOpenVisibility != null)
+          TextButton.icon(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                onOpenVisibility();
+              });
+            },
+            icon: const Icon(Icons.visibility),
+            label: const Text('Diagrama de visibilidade'),
+          ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
           child: const Text('Fechar'),
@@ -134,7 +157,11 @@ Widget _infoItem(String label, String value) {
       children: [
         Text(
           label,
-          style: const TextStyle(color: Colors.white60, fontSize: 11),
+          style: const TextStyle(
+            color: Color(0xFFD0D7DE),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         Text(value, style: const TextStyle(color: Colors.white, fontSize: 12)),
       ],

@@ -66,6 +66,8 @@ class RadarController extends ChangeNotifier {
         sac: sArea,
         sic: sId,
         position: radarCenter,
+        antennaHeightAboveGroundMeters:
+            preferences.radarAntennaHeightsAboveGroundMeters[key] ?? 0,
         color: _radarPalette[radars.length % _radarPalette.length],
       ),
     );
@@ -80,6 +82,15 @@ class RadarController extends ChangeNotifier {
       final sac = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 0 : 0;
       final sic = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
       getOrCreateRadar(sac, sic).updatePosition(position);
+    });
+    value.radarAntennaHeightsAboveGroundMeters.forEach((key, height) {
+      final parts = key.split('/');
+      if (parts.length != 2) return;
+      final sensor = getOrCreateRadar(
+        int.tryParse(parts[0]),
+        int.tryParse(parts[1]),
+      );
+      sensor.antennaHeightAboveGroundMeters = height;
     });
     if (radars.isNotEmpty) {
       selectedRadarKeyForManualEdit ??= radars.values.first.key;

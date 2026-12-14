@@ -132,8 +132,8 @@ class AircraftDetailsCard extends StatelessWidget {
             const Text(
               'Validação e garbling (I048/070)',
               style: TextStyle(
-                color: Colors.white60,
-                fontSize: 11,
+                color: Color(0xFFD0D7DE),
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -150,8 +150,8 @@ class AircraftDetailsCard extends StatelessWidget {
             const Text(
               'Histórico de potência (dBm)',
               style: TextStyle(
-                color: Colors.white60,
-                fontSize: 11,
+                color: Color(0xFFD0D7DE),
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -162,8 +162,8 @@ class AircraftDetailsCard extends StatelessWidget {
               const Text(
                 'Características do Plot (I048/130)',
                 style: TextStyle(
-                  color: Colors.white60,
-                  fontSize: 11,
+                  color: Color(0xFFD0D7DE),
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -204,7 +204,11 @@ Widget _detailRow(String title, String value) {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(color: Colors.white60, fontSize: 11),
+            style: const TextStyle(
+              color: Color(0xFFD0D7DE),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         Expanded(

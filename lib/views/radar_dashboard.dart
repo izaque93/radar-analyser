@@ -14,13 +14,17 @@ import '../models/aircraft_track.dart';
 import '../models/aircraft_track_filters.dart';
 import '../models/radar_plot.dart';
 import '../models/radar_sensor.dart';
+import '../models/srtm_terrain.dart';
+import '../models/visibility_diagram.dart';
 import '../models/weather_vector.dart';
 import '../services/asterix_file_reader.dart';
 import '../services/pcap_recorder.dart';
 import '../services/asterix_udp_receiver.dart';
+import '../services/visibility_calculator.dart';
 import 'widgets/radar_details_dialog.dart';
 import 'widgets/aircraft_filters_dialog.dart';
 import 'widgets/radar_map_view.dart';
+import 'widgets/visibility_analysis_dialog.dart';
 
 class AsterixRadarWindowsApp extends StatefulWidget {
   const AsterixRadarWindowsApp({super.key});
@@ -63,6 +67,8 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   bool _showWeather = true; // Vetores/contornos meteorológicos (CAT 008)
   String? _offlineTilesDirectory;
   bool _useOfflineMap = false;
+  SrtmTerrain? _srtmTerrain;
+  VisibilityDiagram? _visibilityDiagram;
 
   final MapController _mapController = MapController();
   double _playbackProgress = 0.0;
@@ -166,6 +172,105 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
     );
     if (filters == null || !mounted) return;
     setState(() => _aircraftTrackFilters = filters);
+  }
+
+  Future<int> _importSrtmTerrain() async {
+    final result = await FilePicker.platform.pickFiles(
+      dialogTitle: 'Selecione os tiles SRTM HGT',
+      type: FileType.custom,
+      allowedExtensions: ['hgt'],
+      allowMultiple: true,
+      withData: kIsWeb,
+    );
+    if (result == null) return _srtmTerrain?.tileCount ?? 0;
+
+    final tiles = <SrtmHgtTile>[];
+    for (final file in result.files) {
+      final bytes = file.bytes;
+      if (bytes != null) {
+        tiles.add(SrtmHgtTile.fromBytes(file.name, bytes));
+      } else if (!kIsWeb && file.path != null) {
+        tiles.add(
+          SrtmHgtTile.fromBytes(
+            file.name,
+            await File(file.path!).readAsBytes(),
+          ),
+        );
+      } else {
+        throw StateError('Não foi possível ler o arquivo ${file.name}.');
+      }
+    }
+
+    final terrain = SrtmTerrain(tiles);
+    if (mounted) setState(() => _srtmTerrain = terrain);
+    return terrain.tileCount;
+  }
+
+  Future<void> _openVisibilityAnalysis({
+    RadarSensor? radar,
+    bool allowMultipleRadars = false,
+  }) async {
+    if (_radars.isEmpty) {
+      setState(() => _statusMessage = 'Nenhum radar disponível para análise.');
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => VisibilityAnalysisDialog(
+        radars: _radars.values.toList(growable: false),
+        initialRadarKey: radar?.key,
+        allowMultipleRadars: allowMultipleRadars,
+        terrainTileCount: _srtmTerrain?.tileCount ?? 0,
+        onImportTerrain: _importSrtmTerrain,
+        onGenerate:
+            ({
+              required radars,
+              required antennaHeights,
+              required maximumRangeNm,
+              required mode,
+              required targetValue,
+              required onProgress,
+            }) async {
+              final terrain = _srtmTerrain;
+              if (terrain == null) {
+                throw StateError(
+                  'Importe os tiles SRTM HGT antes de calcular.',
+                );
+              }
+              for (final selectedRadar in radars) {
+                final height = antennaHeights[selectedRadar.key]!;
+                selectedRadar.antennaHeightAboveGroundMeters = height;
+                _controller
+                        .preferences
+                        .radarAntennaHeightsAboveGroundMeters[selectedRadar
+                        .key] =
+                    height;
+              }
+              await _controller.savePreferences();
+              final diagram = await VisibilityCalculator.calculate(
+                radars: radars,
+                terrain: terrain,
+                maximumRangeNm: maximumRangeNm,
+                mode: mode,
+                targetValue: targetValue,
+                onProgress: onProgress,
+              );
+              if (mounted) {
+                setState(() {
+                  _visibilityDiagram = diagram;
+                  _statusMessage = diagram.description;
+                });
+              }
+              return diagram;
+            },
+      ),
+    );
+  }
+
+  void _hideVisibilityDiagram() {
+    setState(() => _visibilityDiagram = null);
   }
 
   void _handleRadarPositionChanged(RadarSensor sensor, bool isFirstRadar) {
@@ -1269,6 +1374,13 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
                   onHoveredTrackChanged: (trackId) {
                     setState(() => _hoveredTrackId = trackId);
                   },
+                  onOpenRadarVisibility: (radar) =>
+                      _openVisibilityAnalysis(radar: radar),
+                  onOpenSingleVisibility: () => _openVisibilityAnalysis(),
+                  onOpenCombinedVisibility: () =>
+                      _openVisibilityAnalysis(allowMultipleRadars: true),
+                  onHideVisibility: _hideVisibilityDiagram,
+                  visibilityDiagram: _visibilityDiagram,
                 ),
               ),
             ],
@@ -1297,6 +1409,10 @@ class _AsterixRadarWindowsAppState extends State<AsterixRadarWindowsApp> {
   }
 
   void _showRadarDetails(RadarSensor sensor) {
-    showRadarDetailsDialog(context, sensor);
+    showRadarDetailsDialog(
+      context,
+      sensor,
+      onOpenVisibility: () => _openVisibilityAnalysis(radar: sensor),
+    );
   }
 }
